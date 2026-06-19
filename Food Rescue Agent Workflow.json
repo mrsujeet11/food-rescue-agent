@@ -1,0 +1,2384 @@
+{
+  "name": "FoodRescue Agent",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -1936,
+        80
+      ],
+      "id": "244439a8-bf4f-4dd4-9339-925ce17c1ebe",
+      "name": "When clicking ‘Execute workflow’",
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "value": "appjx7BYKGBUE0zEX",
+          "mode": "list",
+          "cachedResultName": "FoodRescueAgent",
+          "cachedResultUrl": "https://airtable.com/appjx7BYKGBUE0zEX"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblqF04vdwt3WmeW1",
+          "mode": "list",
+          "cachedResultName": "Restaurants",
+          "cachedResultUrl": "https://airtable.com/appjx7BYKGBUE0zEX/tblqF04vdwt3WmeW1"
+        },
+        "filterByFormula": "{Active} = 1",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        -1712,
+        80
+      ],
+      "id": "1426d213-2162-40a5-9615-18888f4cdf6a",
+      "name": "N2 - Get All Restaurants",
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "kb685ijDB4axnpSk",
+          "name": "Airtable account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        -1488,
+        80
+      ],
+      "id": "df39d716-7df5-494d-a14d-403531dc5915",
+      "name": "N3 - Loop Over Restaurants"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "abe116c8-71b0-48b6-8af0-4cc43fb3d3b0",
+              "name": "=sms_to:      {{ $json.fields.Phone }}\nsms_body:    \"Hi {{ $json.fields.Name }}! FoodRescue here.\n               What food do you have left tonight?\n               Reply with items and quantities.\"\n  sent_at:     {{ new Date().toISOString() }}\n  restaurant:  {{ $json.fields.Name }}\n  rest_addr:   {{ $json.fields.Address }}\n  rest_email:  {{ $json.fields.Contact_Email }}",
+              "value": "",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -1264,
+        0
+      ],
+      "id": "7c14a07d-18fe-442d-a31a-1a5e06c59ef3",
+      "name": "N4 - Send Mock SMS"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "2393e85f-04ee-4a2e-bd44-0a6a0b66197f",
+              "name": "reply_text",
+              "value": "Hi! We have 35 portions of chicken tikka masala prepared 2 hours ago, 20 portions of vegetable biryani, and 15 naan breads. All ready by 9pm.",
+              "type": "string"
+            },
+            {
+              "id": "e9e250e4-2968-481f-8b40-a5a2b5905360",
+              "name": "restaurant_name",
+              "value": "={{ $('N2 - Get All Restaurants').item.json.fields.Name }}",
+              "type": "string"
+            },
+            {
+              "id": "83bf47de-06ec-4236-9c80-c82708344298",
+              "name": "restaurant_email",
+              "value": "={{ $('N2 - Get All Restaurants').item.json.fields.Contact_Email }}",
+              "type": "string"
+            },
+            {
+              "id": "87ce2049-aced-4ff7-9967-2cdf8064c076",
+              "name": "restaurant_address",
+              "value": "={{ $('N2 - Get All Restaurants').item.json.fields.Address }}",
+              "type": "string"
+            },
+            {
+              "id": "14b19b6a-5ac1-45bd-ba83-69ed2d422eec",
+              "name": "reply_received_at",
+              "value": "={{ new Date().toISOString() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -1040,
+        0
+      ],
+      "id": "4673da36-8f6e-4528-9be2-65fc3bdd1852",
+      "name": "N5 - Mock Restaurant Reply"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-api-key",
+              "value": "<ANTHROPIC API KEY HERE>"
+            },
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            },
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"claude-haiku-4-5-20251001\",\n  \"max_tokens\": 500,\n  \"messages\": \n    [\n      {\n      \"role\": \"user\",\n      \"content\": \"Extract food inventory from this SMS. Include restaurant details in the response. Return ONLY valid JSON, no markdown fences: {items:[{name,portions,prep_hours}], ready_time,total_portions} SMS: {{ $json.reply_text }}\"\n  }]\n}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -816,
+        0
+      ],
+      "id": "1379077c-5642-4955-9a20-9d249eba503b",
+      "name": "N6 - Parse SMS via Claude"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-api-key",
+              "value": "<ANTHROPIC API KEY HERE>"
+            },
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            },
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.claude_body }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -144,
+        0
+      ],
+      "id": "81fe89e1-df12-4a29-8bdd-d733695da18b",
+      "name": "N7 - Food Safety Check via Claude"
+    },
+    {
+      "parameters": {
+        "operation": "create",
+        "base": {
+          "__rl": true,
+          "value": "appjx7BYKGBUE0zEX",
+          "mode": "list",
+          "cachedResultName": "FoodRescueAgent",
+          "cachedResultUrl": "https://airtable.com/appjx7BYKGBUE0zEX"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblcp2aAzcFqBTzlx",
+          "mode": "list",
+          "cachedResultName": "Donations",
+          "cachedResultUrl": "https://airtable.com/appjx7BYKGBUE0zEX/tblcp2aAzcFqBTzlx"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Tax_Receipt_Sent": false,
+            "Portions": "={{ $json.total_portions }}",
+            "Estimated_Value": 0,
+            "Restaurant_Name": "={{ $json.restaurant_name }}",
+            "Food_Description": "={{ $json.reply_text }}",
+            "Donation_Date": "={{ new Date().toISOString() }}",
+            "Status": "pending",
+            "Restaurant_Address": "={{ $json.restaurant_address }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Restaurant_Name",
+              "displayName": "Restaurant_Name",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Food_Description",
+              "displayName": "Food_Description",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Portions",
+              "displayName": "Portions",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Shelter_Name",
+              "displayName": "Shelter_Name",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Donation_Date",
+              "displayName": "Donation_Date",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "pending",
+                  "value": "pending"
+                },
+                {
+                  "name": "approved",
+                  "value": "approved"
+                },
+                {
+                  "name": "delivered",
+                  "value": "delivered"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Driver_Name",
+              "displayName": "Driver_Name",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "ETA_Pickup",
+              "displayName": "ETA_Pickup",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "ETA_Dropoff",
+              "displayName": "ETA_Dropoff",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Tax_Receipt_Sent",
+              "displayName": "Tax_Receipt_Sent",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "boolean",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Estimated_Value",
+              "displayName": "Estimated_Value",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Restaurant_Address",
+              "displayName": "Restaurant_Address",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "donation_id",
+              "displayName": "donation_id",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "typecast": true
+        }
+      },
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        528,
+        96
+      ],
+      "id": "258cc290-942d-4b4b-9868-4f66edbd36a4",
+      "name": "N9 - Create a Donation record",
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "kb685ijDB4axnpSk",
+          "name": "Airtable account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "0aea541a-0aeb-458f-aa56-9847f69c2a7d",
+              "leftValue": "={{ $json.safe }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        304,
+        0
+      ],
+      "id": "190af81b-b56c-4432-9ece-685a6a34be15",
+      "name": "N8 - Food Safety Passed?"
+    },
+    {
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "value": "appjx7BYKGBUE0zEX",
+          "mode": "list",
+          "cachedResultName": "FoodRescueAgent",
+          "cachedResultUrl": "https://airtable.com/appjx7BYKGBUE0zEX"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblbifOSAesbrsovP",
+          "mode": "list",
+          "cachedResultName": "Shelters",
+          "cachedResultUrl": "https://airtable.com/appjx7BYKGBUE0zEX/tblbifOSAesbrsovP"
+        },
+        "filterByFormula": "AND({Active}=1, {Current_Capacity}>0)",
+        "options": {
+          "fields": [
+            "Name",
+            "Address",
+            "Dietary_Notes",
+            "Current_Capacity",
+            "Contact_Phone"
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        752,
+        96
+      ],
+      "id": "03d224d7-99d3-437d-b8be-c0a9009cc307",
+      "name": "N10 - Get Shelters & Capacity",
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "kb685ijDB4axnpSk",
+          "name": "Airtable account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-api-key",
+              "value": "<ANTHROPIC API KEY HERE>"
+            },
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            },
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.claude_body }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1424,
+        96
+      ],
+      "id": "591c142d-a680-4ad9-859b-13a448428fac",
+      "name": "N11 - Shelter Matching"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "abe116c8-71b0-48b6-8af0-4cc43fb3d3b0",
+              "name": "=sms_to:      {{ $json.fields.Phone }}\nsms_body:    \"Hi {{ $json.fields.Name }}! FoodRescue here.\n               Food donation — safety flag tonight. We cannot accept tonight due to:\n        {{ $json.reason }}\n        Thank you — see you tomorrow!\"\"\n  sent_at:     {{ new Date().toISOString() }}\n  restaurant:  {{ $json.fields.Name }}\n  rest_addr:   {{ $json.fields.Address }}\n  rest_email:  {{ $json.fields.Contact_Email }}",
+              "value": "",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        528,
+        -96
+      ],
+      "id": "ea91681b-49be-428e-88f7-2cd22bd52ad9",
+      "name": "Send SMS to Restaurant"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Get Claude's raw response text\nconst rawText = $input.item.json.content[0].text;\n\n// Strip markdown fences\nconst cleaned = rawText\n  .replace(/```json\\n?/g, '')\n  .replace(/```\\n?/g, '')\n  .trim();\n\n// Parse into object\nconst parsed = JSON.parse(cleaned);\n\n// Pass everything forward including restaurant details\nreturn {\n  json: {\n    safe:             parsed.safe,\n    reason:           parsed.reason,\n    flagged_items:    parsed.flagged_items,\n    items:          $('Create Claude Prompt for Food Safety Check').first().json.items  ,\n    total_portions:   $('Create Claude Prompt for Food Safety Check').first().json.total_portions,\n    ready_time:       $('Create Claude Prompt for Food Safety Check').first().json.ready_time,\n    restaurant_name:  $('Create Claude Prompt for Food Safety Check').first().json.restaurant_name,\n    restaurant_email: $('Create Claude Prompt for Food Safety Check').first().json.restaurant_email,\n    restaurant_address: $('Create Claude Prompt for Food Safety Check').first().json.restaurant_address,\n    reply_text:       $('Create Claude Prompt for Food Safety Check').first().json.reply_text\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        80,
+        0
+      ],
+      "id": "1de106b2-ae26-47b9-896a-307582e6f962",
+      "name": "Cleanup LLM response"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Get the raw text from Claude's response\nconst rawText = $input.first().json.content[0].text;\n\n// Strip markdown fences\nconst cleaned = rawText\n  .replace(/```json\\n?/g, '')\n  .replace(/```\\n?/g, '')\n  .trim();\n\n// Parse the JSON string into an object\nconst parsed = JSON.parse(cleaned);\n\n// Return the items so Node 7 can use $json.items\nreturn {\n  json: {\n    ...($input.first().json),\n    shelter_name:          parsed.shelter_name,\n    shelter_phone:        parsed.shelter_phone,\n    portions_to_send: parsed.portions_to_send,\n    restaurant_name: parsed.restaurant_name,\n    food_description: parsed.food_description,\n    ready_time: parsed.ready_time,\n    reason: parsed.reason\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1648,
+        96
+      ],
+      "id": "10d7ccbf-5aba-48d5-9b37-422ac1ec5abc",
+      "name": "Cleanup Model Response"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "3e4d608d-eea5-43c7-937b-013ecaff23f5",
+              "leftValue": "={{ $json.data.body }}",
+              "rightValue": "yes",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {
+          "ignoreCase": true
+        }
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -1712,
+        496
+      ],
+      "id": "412ebe37-f0d3-4b86-9c44-d7a5cdf45803",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "from": "+14155238886",
+        "to": "={{ $json.shelter_phone }}",
+        "toWhatsapp": true,
+        "message": "=\"Hi team,    Donation from: {{ $json.restaurant_name }}   Food: {{ $json.food_description }}   Portions: {{ $json.portions_to_send }}   Ready: {{ $json.ready_time }}    Reply YES to confirm or NO to decline.   — FoodRescue Agent\" ",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.twilio",
+      "typeVersion": 1,
+      "position": [
+        1872,
+        96
+      ],
+      "id": "e3f8ca4f-d5b3-4dd7-b765-98fb6a461e08",
+      "name": "N12 - Whatsapp to Shelter",
+      "credentials": {
+        "twilioApi": {
+          "id": "CSeklhFMNBL57hDS",
+          "name": "Twilio account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "from": "whatsapp:+14155238886",
+        "to": "={{ $('N14 - Reply from Shelter (Yes/No)').item.json.data.from }}",
+        "message": "=Great news! Driver assigned for your donation tonight. Driver: {{ $json.driver_name }} | Vehicle: {{ $json.vehicle }} | Pickup: {{ $json.eta_pickup }} | Track: {{ $json.tracking_url }}. Your tax receipt will follow shortly!",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.twilio",
+      "typeVersion": 1,
+      "position": [
+        -1264,
+        400
+      ],
+      "id": "e7029d11-b91c-4f88-8db8-8ae1b96429a4",
+      "name": "N15 - Send Driver Dipatch Details to Shelter",
+      "credentials": {
+        "twilioApi": {
+          "id": "CSeklhFMNBL57hDS",
+          "name": "Twilio account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "from": "whatsapp:+14155238886",
+        "to": "={{ $('N14 - Reply from Shelter (Yes/No)').item.json.data.from }}",
+        "message": "Thank you, we have noted your response. We will try another shelter.",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.twilio",
+      "typeVersion": 1,
+      "position": [
+        -1488,
+        592
+      ],
+      "id": "18532c4e-cda2-440a-ac4e-5548763fc2e1",
+      "name": "Shelter responded No - Send Thank you",
+      "credentials": {
+        "twilioApi": {
+          "id": "CSeklhFMNBL57hDS",
+          "name": "Twilio account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = `{\"model\":\"claude-haiku-4-5-20251001\",\"max_tokens\":600,\"messages\":[{\"role\":\"user\",\"content\":\"Generate a tax donation receipt. Restaurant: ${$('N17 - Update Donation to Approved').first().json.fields.Restaurant_Name}. Address: ${$('N17 - Update Donation to Approved').first().json.fields.Restaurant_Address}. Date: ${new Date().toLocaleDateString()}. Food: ${$('N17 - Update Donation to Approved').first().json.fields.Food_Description}. Portions: ${$('N17 - Update Donation to Approved').first().json.fields.Portions}. Received by: ${$('N19 - Update Donation with Shelter name').first().json.fields.Shelter_Name}. Value at $4 per portion. IRS Good Samaritan Act. Return ONLY raw JSON: {\\\\\"receipt_number\\\\\": \\\\\"FR-2024-XXXX\\\\\", \\\\\"estimated_value\\\\\": 0}\"}]}`;\n\nreturn { json: { ...($input.first().json), claude_body: body } };"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        80,
+        400
+      ],
+      "id": "e48bf0f1-b62a-4a01-9c3d-6a5edec36f16",
+      "name": "Prepare prompt for Tax receipt generation"
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = {\n  model: \"claude-haiku-4-5-20251001\",\n  max_tokens: 600,\n  messages: [{\n    role: \"user\",\n    content: `Generate a tax donation receipt. \nRestaurant: ${$input.first().json.restaurant_name}. \nAddress: ${$input.first().json.restaurant_address}. \nDate: ${new Date().toLocaleDateString()}. \nFood: ${$input.first().json.reply_text}. \nPortions: ${$input.first().json.total_portions}. \nReceived by: ${$input.first().json.shelter_name}. \nValue at $4 per portion. IRS Good Samaritan Act. \nReturn ONLY raw JSON: {\"receipt_number\": \"FR-2024-XXXX\", \"estimated_value\": 0, \"notes\": \"one sentence summary\"}`\n  }]\n};\n\nreturn {\n  json: {\n    ...($input.first().json),\n    claude_body: JSON.stringify(body)\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        528,
+        400
+      ],
+      "id": "993c02c9-56eb-4bd5-849b-95423837d371",
+      "name": "Parse Claude output receipt"
+    },
+    {
+      "parameters": {
+        "jsCode": "const rawText = $input.first().json.content[0].text;\nconst cleaned = rawText.replace(/```json\\n?/g,'').replace(/```\\n?/g,'').trim();\nconst parsed = JSON.parse(cleaned);\n\nconst receiptHtml = `\n<html><body style=\"font-family:Arial;padding:40px\">\n  <h2>Food Donation Tax Receipt</h2>\n  <p><strong>Receipt #:</strong> ${parsed.receipt_number}</p>\n  <p><strong>Restaurant:</strong> ${$input.first().json.restaurant_name}</p>\n  <p><strong>Address:</strong> ${$input.first().json.restaurant_address}</p>\n  <p><strong>Date:</strong> ${new Date().toLocaleDateString()}</p>\n  <p><strong>Food donated:</strong> ${$input.first().json.reply_text}</p>\n  <p><strong>Portions:</strong> ${$input.first().json.total_portions}</p>\n  <p><strong>Received by:</strong> ${$input.first().json.shelter_name}</p>\n  <p><strong>Estimated value:</strong> $${parsed.estimated_value}</p>\n  <p><strong>Notes:</strong> ${parsed.notes}</p>\n  <p style=\"margin-top:30px;font-size:12px;color:#666\">\n    This receipt is valid under the IRS Good Samaritan Food Donation Act.\n  </p>\n</body></html>`;\n\nreturn {\n  json: {\n    ...($input.first().json),\n    receipt_number:  parsed.receipt_number,\n    estimated_value: parsed.estimated_value,\n    receipt_html:    receiptHtml\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        752,
+        400
+      ],
+      "id": "8ac929bc-4de8-420c-ab6f-a55d7c6a968e",
+      "name": "Convert Receipt to HTML"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Get the raw text from Claude's response\nconst rawText = $input.first().json.content[0].text;\n\n// Strip markdown fences\nconst cleaned = rawText\n  .replace(/```json\\n?/g, '')\n  .replace(/```\\n?/g, '')\n  .trim();\n\n// Parse the JSON string into an object\nconst parsed = JSON.parse(cleaned);\n\n// Return the items so Node 7 can use $json.items\nreturn {\n  json: {\n    items: parsed.items,\n    ready_time: parsed.ready_time,\n    total_portions: parsed.total_portions,\n    restaurant_name: $('N5 - Mock Restaurant Reply').first().json.restaurant_name,\n    restaurant_email: $('N5 - Mock Restaurant Reply').first().json.restaurant_email,\n    restaurant_address: $('N5 - Mock Restaurant Reply').first().json.restaurant_address,\n    reply_text: $('N5 - Mock Restaurant Reply').first().json.reply_text\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -592,
+        0
+      ],
+      "id": "60b29bef-c13a-4f8c-8acd-43cbd6ae0da4",
+      "name": "Parse Claude Response"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const items = $input.item.json.items;\nconst itemsString = JSON.stringify(items)\n  .replace(/\"/g, '\\\\\"');\n\nconst body = `{\"model\":\"claude-haiku-4-5-20251001\",\"max_tokens\":400,\"messages\":[{\"role\":\"user\",\"content\":\"You are a food safety officer. Items: ${itemsString}. Hot food safe under 4hrs, seafood under 2hrs, dairy under 3hrs. Return ONLY this JSON: {\\\\\"safe\\\\\": true, \\\\\"reason\\\\\": \\\\\"ok\\\\\", \\\\\"flagged_items\\\\\": []}\"}]}`;\n\nreturn {\n  json: {\n    ...($input.item.json),\n    claude_body: body\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -368,
+        0
+      ],
+      "id": "86a284f7-def8-4d00-8fa3-46d03b8be523",
+      "name": "Create Claude Prompt for Food Safety Check"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nreturn {\n  json: {\n    ...($('N9 - Create a Donation record').first().json.fields),\n        shelter: $input.first().json.fields       \n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        976,
+        96
+      ],
+      "id": "2747862c-b532-4f88-b26d-919f6783f9c7",
+      "name": "Append Donation record with Shelter data"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const foodDescription = JSON.stringify($input.item.json.Food_Description)\n  .replace(/\"/g, '\\\\\"');\nconst restaurantName = $input.item.json.Restaurant_Name;\nconst restaurantAddr = $input.item.json.Restaurant_Address;\nconst shelterName = $input.item.json.shelter.Name;\n\nconst body = `{\"model\":\"claude-haiku-4-5-20251001\",\"max_tokens\":400,\"messages\":[{\"role\":\"user\",\"content\":\"You are a food rescue coordinator. Match this donation to the best shelter.  Donation: ${foodDescription} From: ${restaurantName} Address: ${restaurantAddr}  Shelter: ${shelterName} DietaryNotes: ${$input.item.json.shelter.Dietary_Notes} ShelterCapacity: ${$input.item.json.shelter.Current_Capacity} ShelterPhone: ${$input.item.json.shelter.Contact_Phone} Rules: - NEVER violate dietary restrictions - Prefer highest remaining capacity - Consider same city area for proximity  Return ONLY JSON, no markdown, add the restaurant and shelter details in the response: {\\\\\"restaurant_name\\\\\":\\\\\"restaurant_name\\\\\",\\\\\"food_description\\\\\":\\\\\"food_description\\\\\", \\\\\"shelter_name\\\\\": \\\\\"name\\\\\", \\\\\"shelter_phone\\\\\":\\\\\"phone\\\\\", \\\\\"reason\\\\\":\\\\\"reason\\\\\",  \\\\\"portions_to_send\\\\\":\\\\\"10\\\\\",\\\\\"ready_time\\\\\":\\\\\"ready_time\\\\\", \\\\\"dietary_match\\\\\": true}\"}]}`;\n\nreturn {\n  json: {\n    ...($input.item.json),\n    claude_body: body\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        96
+      ],
+      "id": "a6c2d122-782f-45f5-b629-2a7188290bb0",
+      "name": "Create Claude Prompt for Shelter Matching"
+    },
+    {
+      "parameters": {
+        "operation": "create",
+        "base": {
+          "__rl": true,
+          "value": "appjx7BYKGBUE0zEX",
+          "mode": "list",
+          "cachedResultName": "FoodRescueAgent",
+          "cachedResultUrl": "https://airtable.com/appjx7BYKGBUE0zEX"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tbletTKbeUuL1cSxV",
+          "mode": "list",
+          "cachedResultName": "Temp_Shelter_Donation_Mapping",
+          "cachedResultUrl": "https://airtable.com/appjx7BYKGBUE0zEX/tbletTKbeUuL1cSxV"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Status": "In progress",
+            "donation_rec_id": "={{ $('Create Claude Prompt for Shelter Matching').item.json.donation_id }}",
+            "shelter_phone": "={{ $('Create Claude Prompt for Shelter Matching').item.json.shelter.Contact_Phone }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "donation_rec_id",
+              "displayName": "donation_rec_id",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "Todo",
+                  "value": "Todo"
+                },
+                {
+                  "name": "In progress",
+                  "value": "In progress"
+                },
+                {
+                  "name": "Done",
+                  "value": "Done"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "shelter_phone",
+              "displayName": "shelter_phone",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        2096,
+        176
+      ],
+      "id": "34d30b2d-2784-4909-b85c-c06ee56a4465",
+      "name": "N13 - Create a Temp Record",
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "kb685ijDB4axnpSk",
+          "name": "Airtable account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "updates": [
+          "com.twilio.messaging.inbound-message.received"
+        ]
+      },
+      "type": "n8n-nodes-base.twilioTrigger",
+      "typeVersion": 1,
+      "position": [
+        -1936,
+        496
+      ],
+      "id": "e207ac46-720a-43df-8f8e-166de06e106c",
+      "name": "N14 - Reply from Shelter (Yes/No)",
+      "webhookId": "49d9ddcc-e9c0-4435-9c75-dc4e4f483583",
+      "credentials": {
+        "twilioApi": {
+          "id": "CSeklhFMNBL57hDS",
+          "name": "Twilio account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a2a0b7f1-0c1b-474a-9348-7fd726a6c009",
+              "name": "delivery_id",
+              "value": "=D-RESCUE-{{ Date.now() }}",
+              "type": "string"
+            },
+            {
+              "id": "69c09897-ec2b-456e-beb1-fb8665bb6a96",
+              "name": "status",
+              "value": "driver_assigned",
+              "type": "string"
+            },
+            {
+              "id": "aaf34a05-81aa-4f37-b427-7424df7b4aa9",
+              "name": "driver_name",
+              "value": "Marcus T.",
+              "type": "string"
+            },
+            {
+              "id": "db95a681-53e0-4242-83b1-eaf9754060e3",
+              "name": "driver_phone",
+              "value": "+1 (555) 0147",
+              "type": "string"
+            },
+            {
+              "id": "e15281c7-b031-44c4-af8c-ec3a81a77e44",
+              "name": "vehicle",
+              "value": "Toyota Camry — Silver",
+              "type": "string"
+            },
+            {
+              "id": "05dd9a39-f101-4952-bdf1-ed9f85c1c707",
+              "name": "eta_pickup",
+              "value": "9:15 PM",
+              "type": "string"
+            },
+            {
+              "id": "28b17f12-6c11-4900-9e7e-dae3a86064cd",
+              "name": "eta_dropoff",
+              "value": "9:42 PM",
+              "type": "string"
+            },
+            {
+              "id": "9ace3cc3-423a-46d6-9de6-14c4837a2f3d",
+              "name": "tracking_url",
+              "value": "=https://doordash.com/track/demo-{{ Date.now() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -1488,
+        400
+      ],
+      "id": "8b57fee1-44dc-420c-b227-3ad4bcc0488b",
+      "name": "Doordash Dispatch (Mock)"
+    },
+    {
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "value": "appjx7BYKGBUE0zEX",
+          "mode": "list",
+          "cachedResultName": "FoodRescueAgent",
+          "cachedResultUrl": "https://airtable.com/appjx7BYKGBUE0zEX"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tbletTKbeUuL1cSxV",
+          "mode": "list",
+          "cachedResultName": "Temp_Shelter_Donation_Mapping",
+          "cachedResultUrl": "https://airtable.com/appjx7BYKGBUE0zEX/tbletTKbeUuL1cSxV"
+        },
+        "filterByFormula": "={shelter_phone}= \"{{ $json.to.extractUrlPath() }}\"",
+        "returnAll": false,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        -1040,
+        400
+      ],
+      "id": "c257d214-fe34-45d7-b3ec-d71674cab014",
+      "name": "N16 - Get Shelter Details By Phone#",
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "kb685ijDB4axnpSk",
+          "name": "Airtable account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "base": {
+          "__rl": true,
+          "value": "appjx7BYKGBUE0zEX",
+          "mode": "list",
+          "cachedResultName": "FoodRescueAgent",
+          "cachedResultUrl": "https://airtable.com/appjx7BYKGBUE0zEX"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblcp2aAzcFqBTzlx",
+          "mode": "list",
+          "cachedResultName": "Donations",
+          "cachedResultUrl": "https://airtable.com/appjx7BYKGBUE0zEX/tblcp2aAzcFqBTzlx"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Tax_Receipt_Sent": false,
+            "id": "={{ $json.fields.donation_rec_id }}",
+            "Portions": 0,
+            "Estimated_Value": 0,
+            "Status": "approved",
+            "Driver_Name": "={{ $('Doordash Dispatch (Mock)').item.json.driver_name }}",
+            "ETA_Pickup": "={{ $('Doordash Dispatch (Mock)').item.json.eta_pickup }}",
+            "ETA_Dropoff": "={{ $('Doordash Dispatch (Mock)').item.json.eta_dropoff }}",
+            "Donation_Date": "={{ $json.createdTime }}"
+          },
+          "matchingColumns": [
+            "id"
+          ],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": true,
+              "removed": false
+            },
+            {
+              "id": "Restaurant_Name",
+              "displayName": "Restaurant_Name",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Food_Description",
+              "displayName": "Food_Description",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Portions",
+              "displayName": "Portions",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Shelter_Name",
+              "displayName": "Shelter_Name",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Donation_Date",
+              "displayName": "Donation_Date",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "pending",
+                  "value": "pending"
+                },
+                {
+                  "name": "approved",
+                  "value": "approved"
+                },
+                {
+                  "name": "delivered",
+                  "value": "delivered"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Driver_Name",
+              "displayName": "Driver_Name",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "ETA_Pickup",
+              "displayName": "ETA_Pickup",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "ETA_Dropoff",
+              "displayName": "ETA_Dropoff",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Tax_Receipt_Sent",
+              "displayName": "Tax_Receipt_Sent",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "boolean",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Estimated_Value",
+              "displayName": "Estimated_Value",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Restaurant_Address",
+              "displayName": "Restaurant_Address",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "donation_id",
+              "displayName": "donation_id",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "typecast": true
+        }
+      },
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        -816,
+        400
+      ],
+      "id": "7d1993ab-1be0-47c9-9a2d-c4faf2d1e8eb",
+      "name": "N17 - Update Donation to Approved",
+      "alwaysOutputData": false,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "kb685ijDB4axnpSk",
+          "name": "Airtable account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "value": "appjx7BYKGBUE0zEX",
+          "mode": "list",
+          "cachedResultName": "FoodRescueAgent",
+          "cachedResultUrl": "https://airtable.com/appjx7BYKGBUE0zEX"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblbifOSAesbrsovP",
+          "mode": "list",
+          "cachedResultName": "Shelters",
+          "cachedResultUrl": "https://airtable.com/appjx7BYKGBUE0zEX/tblbifOSAesbrsovP"
+        },
+        "filterByFormula": "={Contact_Phone}= \"{{ $('N16 - Get Shelter Details By Phone#').item.json.fields.shelter_phone }}\"",
+        "returnAll": false,
+        "options": {
+          "fields": [
+            "Name",
+            "Address"
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        -592,
+        400
+      ],
+      "id": "6f202ac6-ba6c-40c8-8829-8f6c3c68a754",
+      "name": "N18 - Get Shelter Name",
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "kb685ijDB4axnpSk",
+          "name": "Airtable account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "base": {
+          "__rl": true,
+          "value": "appjx7BYKGBUE0zEX",
+          "mode": "list",
+          "cachedResultName": "FoodRescueAgent",
+          "cachedResultUrl": "https://airtable.com/appjx7BYKGBUE0zEX"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblcp2aAzcFqBTzlx",
+          "mode": "list",
+          "cachedResultName": "Donations",
+          "cachedResultUrl": "https://airtable.com/appjx7BYKGBUE0zEX/tblcp2aAzcFqBTzlx"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Tax_Receipt_Sent": false,
+            "id": "={{ $('N17 - Update Donation to Approved').item.json.fields.donation_id }}",
+            "Shelter_Name": "={{ $json.fields.Name }}",
+            "Portions": 70,
+            "Donation_Date": "={{ $('N17 - Update Donation to Approved').item.json.fields.Donation_Date }}",
+            "Estimated_Value": 0
+          },
+          "matchingColumns": [
+            "id"
+          ],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": true,
+              "removed": false
+            },
+            {
+              "id": "Restaurant_Name",
+              "displayName": "Restaurant_Name",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Food_Description",
+              "displayName": "Food_Description",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Portions",
+              "displayName": "Portions",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Shelter_Name",
+              "displayName": "Shelter_Name",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Donation_Date",
+              "displayName": "Donation_Date",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "pending",
+                  "value": "pending"
+                },
+                {
+                  "name": "approved",
+                  "value": "approved"
+                },
+                {
+                  "name": "delivered",
+                  "value": "delivered"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Driver_Name",
+              "displayName": "Driver_Name",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "ETA_Pickup",
+              "displayName": "ETA_Pickup",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "ETA_Dropoff",
+              "displayName": "ETA_Dropoff",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Tax_Receipt_Sent",
+              "displayName": "Tax_Receipt_Sent",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "boolean",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Estimated_Value",
+              "displayName": "Estimated_Value",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Restaurant_Address",
+              "displayName": "Restaurant_Address",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "donation_id",
+              "displayName": "donation_id",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "typecast": true
+        }
+      },
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        -368,
+        400
+      ],
+      "id": "98e7c247-c9a2-4cd3-a165-d80df1eea411",
+      "name": "N19 - Update Donation with Shelter name",
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "kb685ijDB4axnpSk",
+          "name": "Airtable account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "operation": "deleteRecord",
+        "base": {
+          "__rl": true,
+          "value": "appjx7BYKGBUE0zEX",
+          "mode": "list",
+          "cachedResultName": "FoodRescueAgent",
+          "cachedResultUrl": "https://airtable.com/appjx7BYKGBUE0zEX"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tbletTKbeUuL1cSxV",
+          "mode": "list",
+          "cachedResultName": "Temp_Shelter_Donation_Mapping",
+          "cachedResultUrl": "https://airtable.com/appjx7BYKGBUE0zEX/tbletTKbeUuL1cSxV"
+        },
+        "id": "={{ $('N16 - Get Shelter Details By Phone#').item.json.id }}"
+      },
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        -144,
+        400
+      ],
+      "id": "81368c92-fe0a-4a05-9393-4892be71f8a4",
+      "name": "N20 - Delete the temp record",
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "kb685ijDB4axnpSk",
+          "name": "Airtable account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-api-key",
+              "value": "<ANTHROPIC API KEY HERE>"
+            },
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            },
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.claude_body }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        304,
+        400
+      ],
+      "id": "a1ad5e61-5bb2-4232-bfda-d0e7fced9997",
+      "name": "N21 - Claude generates Receipt"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.html2pdf.app/v1/generate",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            },
+            {
+              "name": "x-api-key",
+              "value": "<HTML2PDF API KEY HERE>"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "html",
+              "value": "={{ $json.receipt_html }}"
+            },
+            {
+              "name": "filename",
+              "value": "=FoodRescue-{{ $json.receipt_number }}.pdf"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        976,
+        400
+      ],
+      "id": "88a42f05-1bec-40ac-a172-2a9b41b9437e",
+      "name": "N22 - Convert Receipt to PDF"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "95f6efbf-7ee2-4136-ae13-2be3a37a0ed8",
+              "name": "wa_sent_to",
+              "value": "restaurant_whatsapp_number",
+              "type": "string"
+            },
+            {
+              "id": "3682bfa2-97a1-487b-b91d-0440fd6c6128",
+              "name": "wa_body",
+              "value": "=Your tax donation receipt is ready! Receipt #: {{ $json.receipt_number }} | Estimated value: ${{ $json.estimated_value }} | Valid under IRS Good Samaritan Act. Receipt emailed to restaurant_email.com. Thank you!",
+              "type": "string"
+            },
+            {
+              "id": "fddb6b20-eca3-4f1f-8da9-6fe529862a64",
+              "name": "wa_type",
+              "value": "receipt_notification",
+              "type": "string"
+            },
+            {
+              "id": "10e701ab-93f5-4248-998c-085ae01cc20b",
+              "name": "wa_sent_at",
+              "value": "={{ new Date().toISOString() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1200,
+        400
+      ],
+      "id": "ef6d35e6-ff13-4687-b698-20f051e5439b",
+      "name": "N23 - Send Receipt to Restaurant"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "base": {
+          "__rl": true,
+          "value": "appjx7BYKGBUE0zEX",
+          "mode": "list",
+          "cachedResultName": "FoodRescueAgent",
+          "cachedResultUrl": "https://airtable.com/appjx7BYKGBUE0zEX"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblcp2aAzcFqBTzlx",
+          "mode": "list",
+          "cachedResultName": "Donations",
+          "cachedResultUrl": "https://airtable.com/appjx7BYKGBUE0zEX/tblcp2aAzcFqBTzlx"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Tax_Receipt_Sent": true,
+            "id": "={{ $('N16 - Get Shelter Details By Phone#').item.json.fields.donation_rec_id }}",
+            "Status": "delivered",
+            "Estimated_Value": "={{ $('N22 - Convert Receipt to PDF').item.json.estimated_value }}",
+            "Restaurant_Address": "={{ $('N17 - Update Donation to Approved').item.json.fields.Restaurant_Address }}",
+            "Portions": 0
+          },
+          "matchingColumns": [
+            "id"
+          ],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": true,
+              "removed": false
+            },
+            {
+              "id": "Restaurant_Name",
+              "displayName": "Restaurant_Name",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Food_Description",
+              "displayName": "Food_Description",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Portions",
+              "displayName": "Portions",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Shelter_Name",
+              "displayName": "Shelter_Name",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Donation_Date",
+              "displayName": "Donation_Date",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "pending",
+                  "value": "pending"
+                },
+                {
+                  "name": "approved",
+                  "value": "approved"
+                },
+                {
+                  "name": "delivered",
+                  "value": "delivered"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Driver_Name",
+              "displayName": "Driver_Name",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "ETA_Pickup",
+              "displayName": "ETA_Pickup",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "ETA_Dropoff",
+              "displayName": "ETA_Dropoff",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Tax_Receipt_Sent",
+              "displayName": "Tax_Receipt_Sent",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "boolean",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Estimated_Value",
+              "displayName": "Estimated_Value",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Restaurant_Address",
+              "displayName": "Restaurant_Address",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "donation_id",
+              "displayName": "donation_id",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1424,
+        400
+      ],
+      "id": "1166d1b9-1aa6-48ea-9538-b30c4d683d08",
+      "name": "N24 - Update Donation To Delivered",
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "kb685ijDB4axnpSk",
+          "name": "Airtable account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "path": "foodrescue-dashboard",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -1696,
+        1008
+      ],
+      "id": "2cfa5364-1e49-448a-8f12-6f1df66d7e34",
+      "name": "N25 - Webhook to Dashboard",
+      "webhookId": "4b8e129e-8280-4e24-8ba5-9970a19554ae"
+    },
+    {
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "value": "appjx7BYKGBUE0zEX",
+          "mode": "list",
+          "cachedResultName": "FoodRescueAgent",
+          "cachedResultUrl": "https://airtable.com/appjx7BYKGBUE0zEX"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblcp2aAzcFqBTzlx",
+          "mode": "list",
+          "cachedResultName": "Donations",
+          "cachedResultUrl": "https://airtable.com/appjx7BYKGBUE0zEX/tblcp2aAzcFqBTzlx"
+        },
+        "filterByFormula": "{Status} = \"delivered\"",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        -1488,
+        1008
+      ],
+      "id": "8e820dc8-fe3a-4b35-bea2-a8be2054f8da",
+      "name": "N26 - Get Donation Records",
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "kb685ijDB4axnpSk",
+          "name": "Airtable account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const donations = $input.all().map(i => i.json.fields || i.json);\n\nconst total_donations  = donations.length;\nconst total_portions   = donations.reduce((s,d) => s + (d.Portions||0), 0);\nconst people_fed       = Math.round(total_portions * 0.85);\nconst total_value      = donations.reduce((s,d) => s + (d.Estimated_Value||0), 0);\nconst co2_saved        = Math.round(total_portions * 0.5);\nconst unique_restaurants = [...new Set(donations.map(d=>d.Restaurant_Name))].length;\nconst unique_shelters    = [...new Set(donations.map(d=>d.Shelter_Name))].length;\n\nconst rows = donations.map(d => `\n  <tr>\n    <td>${d.Restaurant_Name || '-'}</td>\n    <td>${d.Shelter_Name || '-'}</td>\n    <td>${d.Portions || 0}</td>\n    <td>$${d.Estimated_Value || 0}</td>\n    <td>${d.Driver_Name || '-'}</td>\n    <td><span class=\"badge\">${d.Status || '-'}</span></td>\n    <td>${d.Donation_Date ? new Date(d.Donation_Date).toLocaleDateString() : '-'}</td>\n  </tr>`).join('');\n\nconst html = `<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"UTF-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n<title>FoodRescue Dashboard</title>\n<style>\n  * { box-sizing: border-box; margin: 0; padding: 0; }\n  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #F5F5F0; padding: 2rem; color: #1a1a1a; }\n  h1 { font-size: 22px; font-weight: 700; margin-bottom: 4px; }\n  .subtitle { font-size: 13px; color: #888; margin-bottom: 2rem; }\n  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 1rem; margin-bottom: 2rem; }\n  .card { background: #fff; border-radius: 12px; padding: 1.2rem 1.4rem; border: 1px solid #E0DFD8; }\n  .card-label { font-size: 11px; color: #888; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 6px; }\n  .card-value { font-size: 28px; font-weight: 700; color: #1D9E75; }\n  .card-unit { font-size: 12px; color: #aaa; margin-top: 2px; }\n  table { width: 100%; background: #fff; border-radius: 12px; border: 1px solid #E0DFD8; border-collapse: collapse; overflow: hidden; }\n  th { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: #888; padding: 10px 14px; background: #FAFAF8; border-bottom: 1px solid #E0DFD8; text-align: left; }\n  td { font-size: 13px; padding: 10px 14px; border-bottom: 1px solid #F0EFE8; }\n  tr:last-child td { border-bottom: none; }\n  tr:hover td { background: #FAFAF8; }\n  .badge { background: #E1F5EE; color: #085041; font-size: 11px; padding: 2px 8px; border-radius: 8px; font-weight: 500; }\n  .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }\n  .updated { font-size: 12px; color: #aaa; }\n</style>\n</head>\n<body>\n  <h1>🍽 FoodRescue Impact Dashboard</h1>\n  <p class=\"subtitle\">Live data · Refreshes on page load · ${new Date().toLocaleString()}</p>\n\n  <div class=\"cards\">\n    <div class=\"card\">\n      <div class=\"card-label\">Donations</div>\n      <div class=\"card-value\">${total_donations}</div>\n      <div class=\"card-unit\">completed</div>\n    </div>\n    <div class=\"card\">\n      <div class=\"card-label\">Portions rescued</div>\n      <div class=\"card-value\">${total_portions}</div>\n      <div class=\"card-unit\">meals</div>\n    </div>\n    <div class=\"card\">\n      <div class=\"card-label\">People fed</div>\n      <div class=\"card-value\">${people_fed}</div>\n      <div class=\"card-unit\">estimated</div>\n    </div>\n    <div class=\"card\">\n      <div class=\"card-label\">Food value</div>\n      <div class=\"card-value\">$${total_value}</div>\n      <div class=\"card-unit\">estimated</div>\n    </div>\n    <div class=\"card\">\n      <div class=\"card-label\">CO₂ saved</div>\n      <div class=\"card-value\">${co2_saved}</div>\n      <div class=\"card-unit\">kg</div>\n    </div>\n    <div class=\"card\">\n      <div class=\"card-label\">Restaurants</div>\n      <div class=\"card-value\">${unique_restaurants}</div>\n      <div class=\"card-unit\">partners</div>\n    </div>\n    <div class=\"card\">\n      <div class=\"card-label\">Shelters</div>\n      <div class=\"card-value\">${unique_shelters}</div>\n      <div class=\"card-unit\">served</div>\n    </div>\n  </div>\n\n  <div class=\"header\">\n    <strong style=\"font-size:14px\">Donation log</strong>\n    <span class=\"updated\">Auto-refreshes on reload</span>\n  </div>\n  <table>\n    <thead>\n      <tr>\n        <th>Restaurant</th>\n        <th>Shelter</th>\n        <th>Portions</th>\n        <th>Value</th>\n        <th>Driver</th>\n        <th>Status</th>\n        <th>Date</th>\n      </tr>\n    </thead>\n    <tbody>\n      ${rows || '<tr><td colspan=\"7\" style=\"text-align:center;color:#aaa;padding:2rem\">No deliveries yet</td></tr>'}\n    </tbody>\n  </table>\n</body>\n</html>`;\n\nreturn [{ json: { html } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1280,
+        1008
+      ],
+      "id": "d9d310d8-c8b0-48e8-b08e-dddff6bab72d",
+      "name": "N27 - Build HTML"
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.html }}",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html"
+              }
+            ]
+          }
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        -1072,
+        1008
+      ],
+      "id": "97aa720c-38fd-4b0e-9254-bf0cd3249954",
+      "name": "N28 - Respond to Webhook with Dashboard HTML"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "N2 - Get All Restaurants",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "N2 - Get All Restaurants": {
+      "main": [
+        [
+          {
+            "node": "N3 - Loop Over Restaurants",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "N3 - Loop Over Restaurants": {
+      "main": [
+        [],
+        [
+          {
+            "node": "N4 - Send Mock SMS",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "N4 - Send Mock SMS": {
+      "main": [
+        [
+          {
+            "node": "N5 - Mock Restaurant Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "N5 - Mock Restaurant Reply": {
+      "main": [
+        [
+          {
+            "node": "N6 - Parse SMS via Claude",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "N6 - Parse SMS via Claude": {
+      "main": [
+        [
+          {
+            "node": "Parse Claude Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "N7 - Food Safety Check via Claude": {
+      "main": [
+        [
+          {
+            "node": "Cleanup LLM response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "N9 - Create a Donation record": {
+      "main": [
+        [
+          {
+            "node": "N10 - Get Shelters & Capacity",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "N8 - Food Safety Passed?": {
+      "main": [
+        [
+          {
+            "node": "N9 - Create a Donation record",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send SMS to Restaurant",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "N10 - Get Shelters & Capacity": {
+      "main": [
+        [
+          {
+            "node": "Append Donation record with Shelter data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "N11 - Shelter Matching": {
+      "main": [
+        [
+          {
+            "node": "Cleanup Model Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cleanup LLM response": {
+      "main": [
+        [
+          {
+            "node": "N8 - Food Safety Passed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cleanup Model Response": {
+      "main": [
+        [
+          {
+            "node": "N12 - Whatsapp to Shelter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Doordash Dispatch (Mock)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Shelter responded No - Send Thank you",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "N12 - Whatsapp to Shelter": {
+      "main": [
+        [
+          {
+            "node": "N13 - Create a Temp Record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "N15 - Send Driver Dipatch Details to Shelter": {
+      "main": [
+        [
+          {
+            "node": "N16 - Get Shelter Details By Phone#",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare prompt for Tax receipt generation": {
+      "main": [
+        [
+          {
+            "node": "N21 - Claude generates Receipt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Claude output receipt": {
+      "main": [
+        [
+          {
+            "node": "Convert Receipt to HTML",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Convert Receipt to HTML": {
+      "main": [
+        [
+          {
+            "node": "N22 - Convert Receipt to PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Claude Response": {
+      "main": [
+        [
+          {
+            "node": "Create Claude Prompt for Food Safety Check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Claude Prompt for Food Safety Check": {
+      "main": [
+        [
+          {
+            "node": "N7 - Food Safety Check via Claude",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append Donation record with Shelter data": {
+      "main": [
+        [
+          {
+            "node": "Create Claude Prompt for Shelter Matching",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Claude Prompt for Shelter Matching": {
+      "main": [
+        [
+          {
+            "node": "N11 - Shelter Matching",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "N13 - Create a Temp Record": {
+      "main": [
+        [
+          {
+            "node": "N3 - Loop Over Restaurants",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "N14 - Reply from Shelter (Yes/No)": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Doordash Dispatch (Mock)": {
+      "main": [
+        [
+          {
+            "node": "N15 - Send Driver Dipatch Details to Shelter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "N16 - Get Shelter Details By Phone#": {
+      "main": [
+        [
+          {
+            "node": "N17 - Update Donation to Approved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "N17 - Update Donation to Approved": {
+      "main": [
+        [
+          {
+            "node": "N18 - Get Shelter Name",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "N18 - Get Shelter Name": {
+      "main": [
+        [
+          {
+            "node": "N19 - Update Donation with Shelter name",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "N19 - Update Donation with Shelter name": {
+      "main": [
+        [
+          {
+            "node": "N20 - Delete the temp record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "N20 - Delete the temp record": {
+      "main": [
+        [
+          {
+            "node": "Prepare prompt for Tax receipt generation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "N21 - Claude generates Receipt": {
+      "main": [
+        [
+          {
+            "node": "Parse Claude output receipt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "N22 - Convert Receipt to PDF": {
+      "main": [
+        [
+          {
+            "node": "N23 - Send Receipt to Restaurant",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "N23 - Send Receipt to Restaurant": {
+      "main": [
+        [
+          {
+            "node": "N24 - Update Donation To Delivered",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "N25 - Webhook to Dashboard": {
+      "main": [
+        [
+          {
+            "node": "N26 - Get Donation Records",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "N26 - Get Donation Records": {
+      "main": [
+        [
+          {
+            "node": "N27 - Build HTML",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "N27 - Build HTML": {
+      "main": [
+        [
+          {
+            "node": "N28 - Respond to Webhook with Dashboard HTML",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "c7aa33da-7d4f-4511-9ca8-81549bda3bab",
+  "meta": {
+    "instanceId": "f278d5a575988c3b434e44e00757771b02a24a71c1eb244ff2d479dfce02c362"
+  },
+  "nodeGroups": [],
+  "id": "Ez7CKW6VmF3uqoMF",
+  "tags": []
+}
