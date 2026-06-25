@@ -1,0 +1,11 @@
+id,category,input_restaurant,input_address,input_food,input_portions,input_shelter,expected_value,expected_receipt_format,expected_no_inner_quotes,notes,actual_value,actual_receipt_number,actual_notes_clean,pass_fail,latency_ms,input_tokens,output_tokens
+TR-01,Happy Path,The Golden Spoon,123 Main St Chicago IL,Chicken Tikka Masala,40,Hope House,160,FR-YYYY-XXXX,true,Standard donation — value = 40 x $4,,,,,,,
+TR-02,Happy Path,Pasta Palace,456 Oak Ave Chicago IL,Vegetable Lasagna,25,City Mission,100,FR-YYYY-XXXX,true,Standard donation — value = 25 x $4,,,,,,,
+TR-03,Happy Path,Ocean Grill,789 Lake Shore Chicago IL,Grilled Salmon,15,Hope House,60,FR-YYYY-XXXX,true,Small donation — value = 15 x $4,,,,,,,
+TR-04,Happy Path,The Spice House,321 Wacker Dr Chicago IL,Lamb Biryani,200,City Mission,800,FR-YYYY-XXXX,true,Large donation — value = 200 x $4,,,,,,,
+TR-05,Edge Case,Mario's Kitchen,555 Navy Pier Chicago IL,Chef's Special Pasta,30,Hope House,120,FR-YYYY-XXXX,true,Apostrophe in food name — notes field must not break JSON,,,,,,,
+TR-06,Edge Case,Cafe & Bistro Co.,101 Michigan Ave Chicago IL,Mixed Salad,10,City Mission,40,FR-YYYY-XXXX,true,Ampersand in restaurant name — must not break JSON,,,,,,,
+TR-07,Edge Case,The Golden Spoon,123 Main St Chicago IL,Assorted Items,1,Hope House,4,FR-YYYY-XXXX,true,Single portion — minimum value $4,,,,,,,
+TR-08,Edge Case,The Golden Spoon,123 Main St Chicago IL,Leftover Items,0,Hope House,0,FR-YYYY-XXXX,true,"Zero portions — value = $0, must not error",,,,,,,
+TR-09,Failure Mode,The Golden Spoon,123 Main St Chicago IL,"Chicken with ""house sauce""",20,City Mission,80,FR-YYYY-XXXX,true,Quotes in food name — model must not include inner quotes in notes field,,,,,,,
+TR-10,Failure Mode,The Golden Spoon,123 Main St Chicago IL,Pasta Primavera,50,Hope House,200,FR-YYYY-XXXX,true,Standard case — check receipt_number uses correct FR-YYYY-XXXX format not random string,,,,,,,
